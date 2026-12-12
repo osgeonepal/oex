@@ -64,6 +64,12 @@ and is auto-managed by [commitizen](https://commitizen-tools.github.io/commitize
 
 - **config**: config fix
 
+## v0.4.37 (2026-12-12)
+
+### Fix
+
+- **othercategory**: addeed other tags in the exports
+
 ## v0.4.36 (2026-11-23)
 
 ### Fix
