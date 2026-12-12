@@ -272,6 +272,7 @@ class CategoryOsm:
     where: list[str] = field(default_factory=list)
     filter: OsmTagFilter = field(default_factory=dict)
     tiles: bool = True
+    other_tags: bool = False
 
 
 @dataclass

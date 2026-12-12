@@ -11,6 +11,8 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+OTHER_TAGS_COLUMN = "other_tags"
+
 
 def sql_string(value: str) -> str:
     """`value` as a single-quoted SQL string literal."""

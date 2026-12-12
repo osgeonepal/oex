@@ -45,8 +45,15 @@ contribute resources to the same HDX dataset.
 | `osm.filter`       | quackosm (PBF -> parquet)        | which OSM features enter cache   |
 | `osm.select`       | DuckDB SQL on cached parquet     | columns to keep                  |
 | `osm.where`        | DuckDB SQL on cached parquet     | extra row filter (rarely needed) |
+| `osm.other_tags`   | DuckDB SQL on cached parquet     | tags other columns skip, as JSON |
 | `overture.select`  | DuckDB SQL on Overture S3 read   | columns to keep                  |
 | `overture.where`   | DuckDB SQL on Overture S3 read   | row filter                       |
+
+Set `osm.other_tags: true` to add an `other_tags` column. It holds, as
+JSON, each feature's tags that the other columns don't read as
+`tags['key']`. It is null for a feature whose tags all appear in other
+columns. Shapefiles leave it out, because their text fields hold at most
+254 bytes.
 
 ## OSM source schema
 

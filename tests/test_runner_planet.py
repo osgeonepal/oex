@@ -23,7 +23,8 @@ from oex.config.schema import (
     RootConfig,
 )
 from oex.osm.geofabrik import GeofabrikUnavailableError
-from oex.osm.runner import OsmRunner, _ensure_local_pbf, _parquet_fingerprint
+from oex.osm.runner import OsmRunner, _ensure_local_pbf, _other_tags_field, _parquet_fingerprint
+from oex.sql import build_select_clause
 
 
 class _StubHead:
@@ -130,7 +131,7 @@ def _seed_country_parquet(path: Path) -> None:
         COPY (
             SELECT
                 'way/1' AS feature_id,
-                MAP(['building', 'name'], ['yes', 'A']) AS tags,
+                MAP(['building', 'name', 'name:ne'], ['yes', 'A', 'ए']) AS tags,
                 ST_GeomFromText('POINT (85 28)') AS geometry
             UNION ALL
             SELECT
@@ -295,6 +296,72 @@ def test_planet_query_for_applies_tag_predicate(
     row = spatial_conn.execute(sql).fetchone()
     assert row is not None
     assert row[0] == 1
+
+
+def _prepared_planet_runner(tmp_path: Path) -> tuple[OsmRunner, RootConfig]:
+    planet_pbf = tmp_path / "planet.osm.pbf"
+    planet_pbf.write_bytes(b"\x00")
+    cfg = _planet_cfg(tmp_path, planet_pbf=planet_pbf)
+    snapshot_label = datetime.fromtimestamp(planet_pbf.stat().st_mtime, tz=UTC).date().isoformat()
+    snapshot_dir = Path(cfg.source["osm"].cache_dir) / "planet" / "npl" / snapshot_label
+    fingerprint = _parquet_fingerprint(cfg, clip=cfg.source["osm"].planet_clip_to_boundary)
+    _seed_country_parquet(snapshot_dir / f"country-{fingerprint}.parquet")
+    runner = OsmRunner()
+    with (
+        patch("oex.osm.runner.osmium_polygon_extract"),
+        patch("quackosm.functions.convert_pbf_to_parquet"),
+    ):
+        runner.prepare(cfg)
+    return runner, cfg
+
+
+def test_a_category_without_other_tags_gets_no_other_tags_column(tmp_path: Path) -> None:
+    runner, cfg = _prepared_planet_runner(tmp_path)
+    query = runner.query_for(cfg, cfg.categories[0])
+    assert not any("other_tags" in field for field in query.select_fields)
+
+
+def test_other_tags_holds_only_the_tags_the_select_leaves_out(
+    spatial_conn: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    runner, cfg = _prepared_planet_runner(tmp_path)
+    buildings = cfg.categories[0]
+    buildings.osm.other_tags = True
+    query = runner.query_for(cfg, buildings)
+    rows = spatial_conn.execute(
+        f"SELECT name, other_tags FROM (SELECT {build_select_clause(query.select_fields)} "
+        f"FROM {query.source_expr}) ORDER BY name"
+    ).fetchall()
+    assert rows == [("A", '{"building":"yes"}'), ("Road", '{"highway":"primary"}')]
+    assert any("other_tags" in line for line in query.extra_readme_lines or [])
+
+
+@pytest.mark.parametrize(
+    ("select", "tags", "expected"),
+    [
+        (
+            ["tags['name'] AS name"],
+            {"name": "A", "roof:material": "metal"},
+            '{"roof:material":"metal"}',
+        ),
+        (
+            ["coalesce(tags['building'], tags['damaged:building']) AS building"],
+            {"damaged:building": "yes", "building:material": "brick"},
+            '{"building:material":"brick"}',
+        ),
+        (["tags['name'] AS name"], {"name": "A"}, None),
+        (["feature_id AS id"], {"name": "A"}, '{"name":"A"}'),
+        (["tags['name'] AS name"], None, None),
+    ],
+)
+def test_other_tags_leaves_out_every_tag_the_select_reads(
+    select: list[str], tags: dict[str, str] | None, expected: str | None
+) -> None:
+    conn = duckdb.connect()
+    conn.execute("CREATE TABLE src (feature_id VARCHAR, tags MAP(VARCHAR, VARCHAR))")
+    conn.execute("INSERT INTO src VALUES ('way/1', ?)", [tags])
+    [(other_tags,)] = conn.execute(f"SELECT {_other_tags_field(select)} FROM src").fetchall()
+    assert other_tags == expected
 
 
 def test_planet_engine_requires_pbf_path(tmp_path: Path) -> None:

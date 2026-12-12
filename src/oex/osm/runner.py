@@ -4,6 +4,7 @@ which each category is a WHERE over the resulting country.parquet.
 
 import hashlib
 import json
+import re
 import shutil
 import time
 from collections.abc import Callable, Iterator
@@ -39,6 +40,7 @@ from oex.osm.geofabrik import GeofabrikExtract, GeofabrikUnavailableError, looku
 from oex.osm.postpass import boundary_area_sq_km, fetch_country_parquet
 from oex.osm.rawdata import fetch_country_parquet as fetch_rawdata_parquet
 from oex.sources.base import CategorySkippedError, SourceQuery, SourceRunner
+from oex.sql import OTHER_TAGS_COLUMN, sql_string
 from oex.system import cpu_count, default_memory_limit_gb
 from oex.timestamps import parse_utc
 
@@ -134,6 +136,18 @@ def _inject_local_name(select_fields: list[str], iso3: str) -> list[str]:
         new_fields.insert(insert_at, f"tags['name:{language}'] AS {alias}")
         insert_at += 1
     return new_fields
+
+
+_TAG_REFERENCE = re.compile(r"tags\['([^']+)'\]")
+
+
+def _other_tags_field(select_fields: list[str]) -> str:
+    read = sorted({key for field in select_fields for key in _TAG_REFERENCE.findall(field)})
+    keep = f"entry.key NOT IN ({', '.join(sql_string(key) for key in read)})" if read else "true"
+    return (
+        "nullif(to_json(map_from_entries(list_filter(map_entries(tags), "
+        f"lambda entry: {keep})))::VARCHAR, '{{}}') AS {OTHER_TAGS_COLUMN}"
+    )
 
 
 def _planet_published_at(pbf_url: str) -> float:
@@ -652,13 +666,20 @@ class OsmRunner(SourceRunner):
         snapshot_label = self._snapshot_label or "unknown"
         snapshot_date = self._snapshot_date or datetime.now(UTC)
         select_fields = _inject_local_name(list(category.osm.select), cfg.iso3)
+        readme_lines = [f"Engine: {self._engine or 'osm'}"]
+        if category.osm.other_tags:
+            select_fields.append(_other_tags_field(select_fields))
+            readme_lines.append(
+                f"{OTHER_TAGS_COLUMN}: OSM tags not in the other columns, as JSON, null when the "
+                "other columns hold all of a feature's tags. Shapefiles leave it out because their "
+                "text fields hold at most 254 bytes. The other formats keep it."
+            )
 
         tag_predicate = category_where_predicate(category)
         where = list(category.osm.where)
         if tag_predicate != "TRUE":
             where.append(tag_predicate)
 
-        engine_label = self._engine or "osm"
         return SourceQuery(
             source_expr=self._country_source_expr(),
             select_fields=select_fields,
@@ -672,7 +693,7 @@ class OsmRunner(SourceRunner):
             ),
             snapshot_date=snapshot_date,
             snapshot_label=snapshot_label,
-            extra_readme_lines=[f"Engine: {engine_label}"],
+            extra_readme_lines=readme_lines,
         )
 
     @staticmethod

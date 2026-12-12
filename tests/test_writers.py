@@ -80,6 +80,23 @@ def test_shp_writer_splits_by_geometry_and_keeps_polygon_and_multipolygon_togeth
     assert names == ["demo_lines.shp", "demo_polygons.shp"]
 
 
+@pytest.mark.parametrize(("format_name", "has_other_tags"), [("shp", False), ("geojson", True)])
+def test_other_tags_is_left_out_of_shapefiles_only(
+    spatial_conn: duckdb.DuckDBPyConnection, tmp_path: Path, format_name: str, has_other_tags: bool
+) -> None:
+    spatial_conn.execute(
+        "CREATE TABLE tagged AS SELECT 'A' AS name, "
+        f'\'{{"note":"{"x" * 400}"}}\' AS other_tags, ST_Point(83.5, 28.5) AS geom'
+    )
+    [written] = write_format(spatial_conn, "tagged", "demo", format_name, tmp_path / "out")
+    columns = [
+        row[0]
+        for row in spatial_conn.execute(f"DESCRIBE SELECT * FROM ST_Read('{written}')").fetchall()
+    ]
+    assert ("other_tags" in columns) is has_other_tags
+    assert "name" in columns
+
+
 def test_an_unknown_format_raises_value_error(
     conn_with_table: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:

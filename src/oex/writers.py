@@ -17,7 +17,7 @@ import duckdb
 
 from oex.logging_setup import get_logger
 from oex.metadata import GEOMETRY_COLUMN, bounding_box, geometry_breakdown
-from oex.sql import sql_identifier, sql_string
+from oex.sql import OTHER_TAGS_COLUMN, sql_identifier, sql_string
 
 logger = get_logger(__name__)
 
@@ -127,6 +127,9 @@ def _write_shapefiles(
         logger.warning("No geometries to export for %s", category_slug)
         return []
 
+    columns = [row[0] for row in conn.execute(f"DESCRIBE {table_name}").fetchall()]
+    # DBF text fields truncate long strings (254 bytes kept in testing): https://gdal.org/en/stable/drivers/vector/shapefile.html
+    exclude = f" EXCLUDE ({OTHER_TAGS_COLUMN})" if OTHER_TAGS_COLUMN in columns else ""
     written: list[Path] = []
     for label, types in label_to_types.items():
         target = out_dir / f"{category_slug}_{label}.shp"
@@ -134,7 +137,7 @@ def _write_shapefiles(
         conn.execute(
             f"""
             COPY (
-                SELECT * FROM {table_name}
+                SELECT *{exclude} FROM {table_name}
                 WHERE {geometry_type_filter(types)}
             ) TO {sql_string(str(target))}
             WITH (FORMAT GDAL, SRS 'EPSG:4326', DRIVER 'ESRI Shapefile',
