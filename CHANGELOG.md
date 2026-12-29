@@ -64,6 +64,12 @@ and is auto-managed by [commitizen](https://commitizen-tools.github.io/commitize
 
 - **config**: config fix
 
+## v0.5.0 (2026-12-29)
+
+### Feat
+
+- **recency**: add recency metric from heigit
+
 ## v0.4.37 (2026-12-12)
 
 ### Fix
