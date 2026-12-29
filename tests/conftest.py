@@ -2,6 +2,7 @@ import os
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import duckdb
@@ -95,7 +96,7 @@ def make_source_metadata() -> Callable[..., SourceMetadata]:
             summary="3 features.",
             temporal=None,
         )
-        fields: dict[str, object] = {
+        fields: dict[str, Any] = {
             "snapshot_label": "2026-08-24",
             "dataset_source": "OpenStreetMap",
             "generated_utc": "2026-08-24T00:00:00Z",

@@ -306,6 +306,16 @@ layer's STAC Item carries the same link as `rel="via"`. With `related_datasets` 
 per-category STAC Collection also links the area's other category Collections in the bucket
 as `rel="related"`.
 
+`recency: true` adds a "Data recency" section to each OSM layer's page, from the
+[Currentness indicator](https://giscience.github.io/oqapi-jupyter-book/en/currentness) of HeiGIT's
+ohsome quality API: HeiGIT's description and a chart of the share of features by month of last
+edit. HeiGIT computes it for the category's tag filter and the boundary; set a
+[HeiGIT API key](https://account.heigit.org/) in `HEIGIT_API_KEY`. The layer's STAC Item stores the
+description, the monthly shares, their date and their source as `oex:recency`. oex logs a warning
+and publishes the layer without the section when the key is unset, HeiGIT gives no usable answer, the
+category has no `osm.filter`, or its `osm.where` holds SQL other than
+`ST_GeometryType(geometry) <> 'POINT'`.
+
 `output.stac.catalog: true` keeps a STAC catalog tree on S3 up to date. Each run links the
 Collections it published into an area catalog at `{prefix}/{folder or ISO3}/catalog.json` and
 links that area into a root catalog at `{prefix}/catalog.json`, creating either when missing.

@@ -12,6 +12,7 @@ import pytest
 from oex.config.schema import HDX_LICENSE_LABELS, BoundaryConfig, CategoryConfig, RootConfig
 from oex.metadata import ColumnReport, MetadataReport, TemporalReport
 from oex.naming import slugify
+from oex.recency import Recency
 from oex.report import SourceMetadata
 from oex.stac import (
     LayerAssets,
@@ -270,6 +271,9 @@ def _rich_layer() -> LayerAssets:
     layer.source_metadata.metadata.temporal = TemporalReport(
         column="update_time", min="2026-08-01", max="2026-09-18", non_null_count=20403
     )
+    layer.source_metadata = replace(
+        layer.source_metadata, recency=Recency("2026-10-01", "Old.", {"10% new": {"2026-10": 0.1}})
+    )
     return layer
 
 
@@ -285,6 +289,12 @@ def test_an_item_round_trips_back_into_the_report_without_loss():
         collection_href="https://example-bucket.s3.amazonaws.com/ISO3/NPL/combined/c.json",
     )
     assert len(to_payload(item)["links"]) == 5
+    assert to_payload(item)["properties"]["oex:recency"] == {
+        "as_of": "2026-10-01",
+        "description": "Old.",
+        "groups": {"10% new": {"2026-10": 0.1}},
+        "source": "HeiGIT ohsome quality API",
+    }
     restored = SourceMetadata.from_payload(to_payload(item))
     assert restored == layer.source_metadata
 

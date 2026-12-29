@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from oex.metadata import ColumnReport, MetadataReport, TemporalReport
 from oex.palette import DEFAULT_PALETTE
+from oex.recency import Recency
 from oex.report import SourceMetadata
 from oex.report.page import PageLayer, render_dataset_page
 from oex.sources.labels import long_label
@@ -611,3 +612,29 @@ def test_languages_kpi_skips_a_name_column_with_no_values() -> None:
     value = kpi.split('<div class="kpi-value">', 1)[1].split("</div>", 1)[0]
     sub = kpi.split('<div class="kpi-sub">', 1)[1].split("</div>", 1)[0]
     assert (value, sub) == ("1", "local")
+
+
+def test_recency_only_adds_its_section() -> None:
+    source = _source("osm")
+    plain = render_report({"osm": source})
+    recency = Recency(
+        "2026-02-01",
+        "11% were <edited>.\nMany features are out-of-date.",
+        {
+            "20% new": {"2026-02": 0.1, "2026-01": 0.1},
+            "30% between": {"2021-01": 0.3},
+            "50% old": {"2015-06": 0.4999, "2009-01": 0.0001},
+        },
+    )
+    page = render_report({"osm": replace(source, recency=recency)})
+
+    section_re = re.compile(r"<h2>Data recency</h2>.*?quality API</a>\.</p>\n", re.S)
+    [section] = section_re.findall(page)
+    assert "11% were &lt;edited&gt;.<br>Many features are out-of-date." in section
+    assert re.findall(r'<i class="(\w+)" style="height:(.*?)%" title="(.*?):', section) == [
+        ("rare", "100.0", "2015-06"),
+        ("partial", "60.0", "2021-01"),
+        ("well", "20.0", "2026-01"),
+        ("well", "20.0", "2026-02"),
+    ]
+    assert section_re.sub("", page) == plain

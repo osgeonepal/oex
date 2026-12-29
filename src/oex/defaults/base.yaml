@@ -24,6 +24,8 @@ output:
     enabled: false
     # Link each per-category page to the area's other category datasets.
     related_datasets: false
+    # Show when OSM features were last edited, from HeiGIT's ohsome quality API.
+    recency: false
     # Colours the pages are built from. accent_color needs 4.5:1 against white,
     # because the download button draws white text on it.
     theme:

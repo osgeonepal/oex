@@ -2,15 +2,19 @@
 
 import math
 import re
+from collections import Counter
 from dataclasses import dataclass
 from html import escape
 from typing import Any
 
 from oex.config.schema import ThemeConfig
 from oex.metadata import ADMIN_COLUMN_RE, ColumnReport, MetadataReport, is_source_attribute
+from oex.recency import Recency
 from oex.report.quality import coverage_bucket, layer_quality
 
 _PCODE_SUFFIX = "_pcode"
+# The recency chart starts in the first year with a bar above this part of the tallest one.
+_VISIBLE_BAR = 0.005
 _SOURCE_COLUMN = "source"
 # A geometry type below this share of a layer does not earn the layer a type table.
 _MINOR_SHARE = 0.01
@@ -38,6 +42,7 @@ class SourceMetadata:
     pcode_source_date: str | None
     metadata: MetadataReport
     boundary: str | None = None
+    recency: Recency | None = None
 
     @classmethod
     def from_payload(cls, item: dict[str, Any]) -> "SourceMetadata":
@@ -58,6 +63,7 @@ class SourceMetadata:
             for column in properties["table:columns"]
         ]
         temporal_raw = properties.get("oex:temporal")
+        recency_raw = properties.get("oex:recency")
         licence = _license_link(item)
         report = MetadataReport(
             feature_count=properties["table:row_count"],
@@ -77,6 +83,7 @@ class SourceMetadata:
             license_url=licence["href"],
             pcode_source_date=properties.get("oex:pcode_source_date"),
             boundary=properties.get("oex:boundary"),
+            recency=Recency(**recency_raw) if recency_raw else None,
             metadata=report,
         )
 
@@ -132,6 +139,16 @@ td.bar-cell { width: 30%; padding-top: 13px; }
 .coverage-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px;
                      margin-right: 4px; vertical-align: -1px; }
 .note, .muted { color: var(--muted); } .note { font-size: 12px; margin: 8px 0 0; }
+.recency-text { font-size: 13px; margin: 0 0 10px; } .note a { color: inherit; }
+.recency-bars { display: flex; align-items: flex-end; height: 110px;
+                border-bottom: 1px solid var(--line); }
+.recency-bars > i { flex: 1; margin-right: 0.1%; }
+.recency-years { display: flex; font-size: 11px; color: var(--muted); }
+.recency-years > span { flex: 0 0 0; min-width: 0; }
+@media (max-width: 480px) {
+  .recency-bars > i { margin-right: 0; }
+  .recency-years > span:nth-child(even) { visibility: hidden; }
+}
 .top-values { color: var(--muted); font-size: 12px; min-width: 220px; }
 .top-values code { font-family: var(--mono); color: var(--fg);
                    background: #f4f4f5; padding: 1px 5px; border-radius: 3px; }
@@ -169,6 +186,7 @@ def panel_sections(
         )
     sections = [
         _render_kpis(metadata),
+        _render_recency(source.recency),
         _render_temporal(metadata),
         _render_geometry_types(metadata),
         _render_source_mix(metadata),
@@ -177,6 +195,41 @@ def panel_sections(
         _render_about(source, links, dataset_url),
     ]
     return "\n".join(section for section in sections if section)
+
+
+def _render_recency(recency: Recency | None) -> str:
+    if recency is None:
+        return ""
+    groups = list(zip(("well", "partial", "rare"), recency.groups.items(), strict=True))
+    legend = "".join(
+        f'<span><i class="{css}"></i>{escape(name)}</span>' for css, (name, _) in reversed(groups)
+    )
+    months = sorted(
+        (month, share, css) for css, (_, shares) in groups for month, share in shares.items()
+    )
+    peak = max(share for _, share, _ in months)
+    first_year = next(month[:4] for month, share, _ in months if share >= peak * _VISIBLE_BAR)
+    months = [entry for entry in months if entry[0] >= first_year]
+    bars = "".join(
+        f'<i class="{css}" style="height:{share / peak * 100.0:.1f}%" '
+        f'title="{month}: {share:.2%}"></i>'
+        for month, share, css in months
+    )
+    years = "".join(
+        # A year with only a few months has no room for its label.
+        f'<span style="flex-grow:{count}">{year if count >= 6 else ""}</span>'
+        for year, count in Counter(month[:4] for month, _, _ in months).items()
+    )
+    description = escape(recency.description).replace("\n", "<br>")
+    source = outbound_link("https://ohsome.org/copyrights", escape(recency.source))
+    return (
+        f'<h2>Data recency</h2><p class="recency-text">{description}</p>'
+        f'<p class="coverage-legend">{legend}</p>'
+        '<div class="recency-bars" role="img" aria-label="Share of features by month of last edit">'
+        f'{bars}</div><div class="recency-years">{years}</div>'
+        '<p class="note">Share of features by month of last edit in OpenStreetMap, as of '
+        f"{escape(recency.as_of)}. Source: {source}.</p>"
+    )
 
 
 def _render_temporal(metadata: MetadataReport) -> str:

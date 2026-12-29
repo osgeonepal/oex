@@ -288,6 +288,7 @@ def build_item(
                 "oex:boundary": source_metadata.boundary,
                 "oex:version": source_metadata.oex_version,
                 "oex:pcode_source_date": source_metadata.pcode_source_date,
+                "oex:recency": asdict(source_metadata.recency) if source_metadata.recency else None,
                 "oex:geometry_types": metadata_report.geometry_types or None,
                 # The column name and its coverage have no STAC field of their own.
                 "oex:temporal": asdict(metadata_report.temporal)

@@ -84,6 +84,8 @@ class ReportConfig:
     theme: ThemeConfig = field(default_factory=ThemeConfig)
     map_assets: MapAssetsConfig = field(default_factory=MapAssetsConfig)
     related_datasets: bool = False
+    # OSM layers only; needs HEIGIT_API_KEY in the environment.
+    recency: bool = False
 
 
 @dataclass

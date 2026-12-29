@@ -67,6 +67,7 @@ from oex.pcodes import (
 )
 from oex.pcodes.tagger import parse_boundary_resolution
 from oex.preflight import check_tile_builder, check_writable_paths
+from oex.recency import fetch_recency
 from oex.report import SourceMetadata
 from oex.report.page import PageLayer, downloads_from_assets, render_dataset_page
 from oex.s3 import build_layer_key, category_artifact_key, list_layer_urls, resolve_with_bucket
@@ -851,6 +852,13 @@ class Exporter:
             ),
             boundary=job.boundary.source,
             metadata=metadata_report,
+            recency=(
+                fetch_recency(job.category.osm, job.boundary.geojson, job.log_prefix)
+                if self._cfg.output.report.recency
+                and self._runner.name == "osm"
+                and metadata_report.feature_count
+                else None
+            ),
         )
 
     def _layer_file_stem(self, job: _CategoryJob) -> str:
