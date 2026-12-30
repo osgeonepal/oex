@@ -122,16 +122,16 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
              font-variant-numeric: tabular-nums; }
 .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line);
-         vertical-align: top; }
+th, td { text-align: left; padding: 5px 10px; vertical-align: top; }
 th { font-weight: 600; color: var(--muted); font-size: 11px;
      text-transform: uppercase; letter-spacing: 0.04em; }
+thead th { padding: 8px 10px; border-bottom: 1px solid var(--line); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .col-name { font-family: var(--mono); }
 .bar { background: var(--bar-bg); border-radius: 2px; height: 6px;
        position: relative; overflow: hidden; min-width: 80px; }
 .bar > i { display: block; height: 100%; }
-td.bar-cell { width: 30%; padding-top: 13px; }
+td.bar-cell { width: 30%; padding-top: 12px; }
 .well { background: #22c55e; } .partial { background: #eab308; } .rare { background: #ef4444; }
 .share { background: #9ca3af; }
 .coverage-legend { font-size: 12px; color: var(--muted); display: flex; gap: 14px;
@@ -153,8 +153,7 @@ td.bar-cell { width: 30%; padding-top: 13px; }
 .top-values code { font-family: var(--mono); color: var(--fg);
                    background: #f4f4f5; padding: 1px 5px; border-radius: 3px; }
 .top-values .count { color: var(--muted); }
-.about { margin-top: 40px; border-top: 1px solid var(--line); display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.about { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
 .about dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0;
             font-size: 13px; }
 .about dt { color: var(--muted); } .about dd { margin: 0; overflow-wrap: anywhere; }
@@ -189,9 +188,9 @@ def panel_sections(
         _render_recency(source.recency),
         _render_temporal(metadata),
         _render_geometry_types(metadata),
-        _render_source_mix(metadata),
         _render_admin_coverage(metadata),
         _render_attribute_table(metadata),
+        _render_source_mix(metadata),
         _render_about(source, links, dataset_url),
     ]
     return "\n".join(section for section in sections if section)
@@ -220,7 +219,7 @@ def _render_recency(recency: Recency | None) -> str:
         f'<span style="flex-grow:{count}">{year if count >= 6 else ""}</span>'
         for year, count in Counter(month[:4] for month, _, _ in months).items()
     )
-    description = escape(recency.description).replace("\n", "<br>")
+    description = escape(recency.description)
     source = outbound_link("https://ohsome.org/copyrights", escape(recency.source))
     return (
         f'<h2>Data recency</h2><p class="recency-text">{description}</p>'

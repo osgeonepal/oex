@@ -555,6 +555,7 @@ def test_source_column_stays_listed_when_the_mix_does_not_cover_it() -> None:
     html = render_report({"overture": _source(metadata=meta)})
     assert "Source mix" in html
     assert '<span class="col-name">source</span>' in html
+    assert html.index("<h2>Attributes</h2>") < html.index("<h2>Source mix</h2>")
 
 
 def test_geometry_table_starts_at_one_percent_of_other_types() -> None:
@@ -630,7 +631,7 @@ def test_recency_only_adds_its_section() -> None:
 
     section_re = re.compile(r"<h2>Data recency</h2>.*?quality API</a>\.</p>\n", re.S)
     [section] = section_re.findall(page)
-    assert "11% were &lt;edited&gt;.<br>Many features are out-of-date." in section
+    assert "11% were &lt;edited&gt;.\nMany features are out-of-date." in section
     assert re.findall(r'<i class="(\w+)" style="height:(.*?)%" title="(.*?):', section) == [
         ("rare", "100.0", "2015-06"),
         ("partial", "60.0", "2021-01"),

@@ -45,8 +45,7 @@ body { max-width: 1180px; }
                   color: var(--muted); }
 .layer-view { display: none; }
 .detail-head { display: flex; align-items: center; justify-content: space-between; gap: 16px;
-               flex-wrap: wrap; padding: 0 0 13px; border-bottom: 1px solid var(--line);
-               margin: 0 0 18px; }
+               flex-wrap: wrap; margin: 0 0 18px; }
 .detail-head h3 { margin: 0; font-size: 16px; }
 select.fmt { font: inherit; font-size: 12px; padding: 5px 7px; border: 1px solid var(--line);
              border-radius: 3px; background: var(--bg); color: var(--fg); max-width: 240px; }
@@ -68,6 +67,7 @@ a.dl-btn:focus-visible, select.fmt:focus-visible { outline: 2px solid var(--acce
 }
 @media (max-width: 480px) {
   .kpis { grid-template-columns: 1fr; }
+  td { padding-top: 8px; padding-bottom: 8px; }
   /* The percentage already says what the bar draws, and the values need the width. */
   .bar-cell { display: none; }
   .top-values { min-width: 0; }
