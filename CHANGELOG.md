@@ -64,6 +64,12 @@ and is auto-managed by [commitizen](https://commitizen-tools.github.io/commitize
 
 - **config**: config fix
 
+## v0.6.0 (2026-12-30)
+
+### Fix
+
+- **report**: move source mix below attributes and remove extra lines
+
 ## v0.5.0 (2026-12-29)
 
 ### Feat
